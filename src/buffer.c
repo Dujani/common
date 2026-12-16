@@ -86,23 +86,41 @@ char *get_line_from_buffer(buffer *b) {
  */
 int append_to_buffer(buffer *b, char *buff, int count) {
   char *newbuff;
-  
-  b->size += count;
-  
-  newbuff = realloc(b->buffer, b->size);
-  
-  if (!newbuff) {
-    print( ERROR, "realloc: %s", strerror(errno) );
-    free(b->buffer);
-    b->buffer = NULL;
-    b->size = 0;
+  size_t new_size;
+
+  if(!b || count < 0 || (count > 0 && !buff))
+    return -1;
+
+  if(count == 0)
+    return 0;
+
+  /*
+   * Reject negative/overflowing growth and enforce BUFFER_MAX_SIZE, so a
+   * source that never emits a newline cannot exhaust memory.  On any
+   * error the existing buffer is left untouched (the old code freed it
+   * and lost the buffered data); the caller decides whether to flush or
+   * discard it.
+   */
+  if(b->size > BUFFER_MAX_SIZE || (size_t) count > BUFFER_MAX_SIZE - b->size) {
+    print( ERROR, "buffer size limit exceeded (size=%zu, count=%d)",
+           b->size, count );
     return -1;
   }
-  
+
+  new_size = b->size + (size_t) count;
+
+  newbuff = realloc(b->buffer, new_size);
+
+  if (!newbuff) {
+    print( ERROR, "realloc: %s", strerror(errno) );
+    return -1;
+  }
+
+  memcpy(newbuff + b->size, buff, (size_t) count);
+
   b->buffer = newbuff;
-  
-  memcpy(b->buffer + ( b->size - count ), buff, count);
-  
+  b->size = new_size;
+
   return 0;
 }
 

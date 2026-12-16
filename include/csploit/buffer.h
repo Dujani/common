@@ -18,6 +18,15 @@
 #ifndef BUFFER_H
 #define BUFFER_H
 
+#include <stddef.h>
+
+/*
+ * Hard cap for append_to_buffer(): a peer/tool that never emits a newline
+ * must not grow the buffer without bound.  1 MiB is far above the 64 KiB
+ * protocol message limit, so no legitimate line is affected.
+ */
+#define BUFFER_MAX_SIZE ((size_t)1024 * 1024)
+
 typedef struct {
   char    *buffer;  ///< pointer to buffer
   size_t  size;     ///< buffer size

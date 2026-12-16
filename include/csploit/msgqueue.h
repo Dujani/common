@@ -20,6 +20,8 @@
 #ifndef MSGQUEUE_H
 #define MSGQUEUE_H
 
+#include <stddef.h>
+
 #include "list.h"
 #include "control.h"
 #include "message.h"
@@ -34,5 +36,14 @@ struct msgqueue {
   list list;
 };
   
+/*
+ * Queue caps enforced by enqueue_message(): at most this many messages and
+ * at most this many queued payload bytes.  Excess messages are rejected
+ * with -1 and ownership stays with the caller (same as for a disabled
+ * queue), instead of growing memory without bound.
+ */
+#define MSGQUEUE_MAX_MESSAGES 1024
+#define MSGQUEUE_MAX_BYTES ((size_t)8 * 1024 * 1024)
+
 int enqueue_message(struct msgqueue *, message *);
 #endif

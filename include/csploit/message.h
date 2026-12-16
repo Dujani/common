@@ -18,6 +18,7 @@
 #ifndef MESSAGE_H
 #define MESSAGE_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 /// the head of a message
@@ -33,7 +34,14 @@ typedef struct message {
   char * data;            ///< the message body
 } message;
 
-message *create_message(uint16_t , uint16_t , uint16_t );
+/*
+ * seq, size and id are intentionally wider than the uint16_t wire fields:
+ * values that do not fit are rejected (NULL return) instead of being
+ * silently truncated by the conversion to the parameter type.  The wire
+ * format (struct msg_header) is unchanged.  Callers must check for NULL,
+ * as they already had to for allocation failures.
+ */
+message *create_message(uint32_t , size_t , uint32_t );
 message *read_message(int);
 void free_message(message *);
 char *message_to_string(message *);

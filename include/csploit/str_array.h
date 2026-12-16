@@ -18,6 +18,8 @@
 #ifndef STR_ARRAY_H
 #define STR_ARRAY_H
 
+#include <stddef.h>
+
 struct message;
 
 int   string_array_add(struct message *, size_t , char *);

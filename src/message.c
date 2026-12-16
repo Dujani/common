@@ -32,12 +32,21 @@
  * @param seq the sequence number of this message.
  * @param size the size in bytes of the message.
  * @param id the message receiver id
+ * @returns the new message, or NULL if any argument does not fit the
+ *          uint16_t wire fields (or size is 0) or on allocation failure.
+ *          Oversized values are rejected, never truncated: truncating
+ *          @p size used to allocate a small buffer that callers then
+ *          filled with the full, untruncated length.
  */
-message *create_message(uint16_t seq, uint16_t size, uint16_t id) {
+message *create_message(uint32_t seq, size_t size, uint32_t id) {
   message *m;
-  
-  assert(size>0);
-  
+
+  if(size == 0 || size > UINT16_MAX || seq > UINT16_MAX || id > UINT16_MAX) {
+    print( ERROR, "invalid message arguments (seq=%u, size=%zu, id=%u)",
+           (unsigned) seq, size, (unsigned) id );
+    return NULL;
+  }
+
   m=malloc(sizeof(struct message));
   if(!m) {
     print( ERROR, "malloc: %s", strerror(errno) );
@@ -51,9 +60,9 @@ message *create_message(uint16_t seq, uint16_t size, uint16_t id) {
     return NULL;
   }
   
-  m->head.seq = seq;
-  m->head.id = id;
-  m->head.size = size;
+  m->head.seq = (uint16_t) seq;
+  m->head.id = (uint16_t) id;
+  m->head.size = (uint16_t) size;
   memset(m->data, 0, size);
   
   return m;
@@ -103,7 +112,10 @@ message *read_message(int fd) {
 char *message_to_string(message *msg) {
   char *pos, *end, *res, *write;
   size_t len;
-  
+
+  if(!msg || !msg->data)
+    return NULL;
+
   len = snprintf(NULL, 0, "{ seq = %d, size = %d, id = %d, data = '",
           msg->head.seq, msg->head.size, msg->head.id);
   pos=msg->data;
@@ -149,8 +161,8 @@ void _dump_message(const char *func, message *m) {
   char *str;
   
   str = message_to_string(m);
-  
-  _print(DEBUG, "%s: %s", func, str);
+
+  _print(DEBUG, "%s: %s", func, str ? str : "(null)");
   
   if(str)
     free(str);
@@ -176,7 +188,10 @@ void free_message(message *msg) {
  */
 message *msgdup(message *msg) {
   message *m;
-  
+
+  if(!msg || !msg->data || msg->head.size == 0)
+    return NULL;
+
   m=malloc(sizeof(message));
   
   if(!m) {
@@ -204,6 +219,8 @@ message *msgdup(message *msg) {
  * @returns 0 on success, -1 on error.
  */
 int send_message(int fd, message *msg) {
+  if(!msg || !msg->data || msg->head.size == 0)
+    return -1;
   if(write_wrapper(fd, &(msg->head), sizeof(struct msg_header)))
     return -1;
   if(write_wrapper(fd, msg->data, msg->head.size))
